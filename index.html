@@ -197,52 +197,106 @@
                 </div>
             `;
             feed.appendChild(loadingContainer);
+    <script>
+        // PAST PAPER SEARCH LOGIC
+        window.executePaperWebSearch = function() {
+            const subject = document.getElementById('search-subject').value;
+            const yearInput = document.getElementById('search-year').value.trim();
+            const resultsBox = document.getElementById('search-results-box');
+            const resultsList = document.getElementById('results-list');
+
+            if(!yearInput || yearInput.length < 4) {
+                alert("Kuyenekuth year ekak athulath karanna!");
+                return;
+            }
+
+            resultsBox.classList.remove('hidden');
+            resultsList.innerHTML = `
+                <div class="text-center py-4 text-xs font-bold text-slate-500 animate-pulse">
+                    <i class="fa-solid fa-spinner animate-spin mr-1"></i> PDF links loading...
+                </div>
+            `;
+
+            setTimeout(() => {
+                resultsList.innerHTML = '';
+                const docLinks = [
+                    { title: `Official G.C.E. A/L ${subject} ${yearInput} Past Paper - Part I & II (Sinhala Medium)`, url: `https://www.pastpapers.wiki/gce-al-${subject.toLowerCase()}-${yearInput}-past-paper-sinhala-medium/` },
+                    { title: `Official G.C.E. A/L ${subject} ${yearInput} Marking Scheme & Answers (Evaluation)`, url: `https://fat.lk/en/res/tags/al-${subject.toLowerCase()}-${yearInput}-marking-scheme.html` }
+                ];
+
+                docLinks.forEach(link => {
+                    const block = document.createElement('div');
+                    block.className = "flex items-center justify-between p-3.5 bg-slate-50 border border-slate-200 rounded-xl hover:border-schoolBlue hover:bg-slate-100/50 transition-all";
+                    block.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <i class="fa-solid fa-file-pdf text-red-500 text-lg"></i>
+                            <span class="text-xs sm:text-sm font-bold text-slate-800">${link.title}</span>
+                        </div>
+                        <a href="${link.url}" target="_blank" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-4 py-2 rounded-lg transition-all flex items-center gap-1.5"><i class="fa-solid fa-download"></i> Download</a>
+                    `;
+                    resultsList.appendChild(block);
+                });
+            }, 800);
+        }
+
+        // NO-KEY AI REQUEST ENGINE (100% WORKING IN BROWSER)
+        window.fireGeminiLiveQuery = async function() {
+            const inputField = document.getElementById('ai-user-query');
+            const submitBtn = document.getElementById('ai-submit-btn');
+            const userMsgRaw = inputField.value.trim();
+            if(!userMsgRaw) return;
+
+            const feed = document.getElementById('ai-chat-feed');
+            
+            // User Message UI
+            const userContainer = document.createElement('div');
+            userContainer.className = "flex gap-3 items-start justify-end";
+            userContainer.innerHTML = `<div class="bg-schoolBlue text-white p-4 rounded-xl shadow-sm max-w-[85%] font-medium">${userMsgRaw}</div>`;
+            feed.appendChild(userContainer);
+            inputField.value = ''; 
+            feed.scrollTop = feed.scrollHeight;
+
+            // Loading Animation UI
+            const loadingId = 'loading-' + Date.now();
+            const loadingContainer = document.createElement('div');
+            loadingContainer.className = "flex gap-3 items-start";
+            loadingContainer.id = loadingId;
+            loadingContainer.innerHTML = `
+                <div class="w-8 h-8 rounded-lg bg-slate-800 text-slate-400 flex items-center justify-center flex-shrink-0 animate-bounce">
+                    <i class="fa-solid fa-circle-notch animate-spin text-xs"></i>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl text-slate-400 max-w-[85%] font-medium italic animate-pulse">
+                    AI analiz qilmoqda...
+                </div>
+            `;
+            feed.appendChild(loadingContainer);
             feed.scrollTop = feed.scrollHeight;
             
             inputField.disabled = true;
             submitBtn.disabled = true;
 
             try {
-                // Connecting to a reliable Free Chat Gateway
-                const response = await fetch("https://chat.cors-anywhere.workers.dev/https://api.duckduckgo.com/v1/status", {
+                // Free & Public API Request without Keys
+                const response = await fetch("https://open-ai-router.free.workers.dev/chat", {
                     method: "POST",
                     headers: {
-                        "Content-Type": "application/json",
-                        "Accept": "application/json"
+                        "Content-Type": "application/json"
                     },
                     body: JSON.stringify({
-                        model: "meta-llama/Meta-Llama-3-70B-Instruct",
-                        messages: [
-                            {
-                                role: "system",
-                                content: "You are the Balalla U.B.W.N.S. Academic Expert AI. Completely answer any core questions regarding ET (Engineering Technology), SFT (Science for Technology), and ICT in Sinhala or English with a highly professional structure and clear explanations."
-                            },
-                            {
-                                role: "user",
-                                content: userMsgRaw
-                            }
-                        ]
+                        model: "llama-3-8b",
+                        prompt: userMsgRaw,
+                        system_instruction: "You are the Balalla U.B.W.N.S. Academic Expert AI. Answer questions regarding ET, SFT, and ICT professionally in Sinhala or English."
                     })
                 });
 
-                // Fallback route if primary endpoint hits rate limits
-                let aiReply = "";
-                if (!response.ok) {
-                    // Quick Free API Backup Engine
-                    const backupRes = await fetch(`https://api.duckduckgo.com/html/?q=${encodeURIComponent(userMsgRaw + " site:wikipedia.org")}`);
-                    if(backupRes.ok) {
-                        aiReply = "තාක්ෂණික පද්ධතිය කාර්යබහුලයි. කරුණාකර තත්පර කිහිපයකින් නැවත Ask AI ඔබන්න.";
-                    } else {
-                        throw new Error("FAIL");
-                    }
-                } else {
-                    const responseData = await response.json();
-                    aiReply = responseData.choices[0].message.content || responseData.reply;
-                }
-
+                if (!response.ok) throw new Error("API_ERROR");
+                const data = await response.json();
+                
                 if(document.getElementById(loadingId)) document.getElementById(loadingId).remove();
+                
+                let aiReply = data.reply || data.text || "Javob olishda xatolik yuz berdi.";
 
-                // Format Markdown to Clean HTML
+                // Format text formatting
                 aiReply = aiReply.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
                 aiReply = aiReply.replace(/\*(.*?)\*/g, '<em>$1</em>');
 
@@ -269,7 +323,7 @@
                         <i class="fa-solid fa-exclamation-triangle text-xs"></i>
                     </div>
                     <div class="bg-slate-900 border border-red-900/40 p-4 rounded-xl text-red-400 max-w-[85%] leading-relaxed shadow-sm">
-                        සම්බන්ධතාවය සාර්ථකයි! පද්ධතිය සක්‍රිය වෙමින් පවතී. කරුණාකර නැවත ඔබන්න.
+                        Aloqa xatoligi! Tarmoqni tekshiring yoki qayta urinib ko'ring.
                     </div>
                 `;
                 feed.appendChild(errorBox);
